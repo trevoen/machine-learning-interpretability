@@ -2,9 +2,9 @@
 
 Trabalho final de PLN — detecção de discurso de ódio/toxicidade em mensagens de
 chat de partidas de League of Legends, com fine-tuning de Transformers e uma
-análise original cruzando toxicidade com o contexto do autor da mensagem: o
-arquétipo do campeão que ele joga (via Data Dragon, API pública da Riot Games)
-e sua relação com o jogador denunciado (ofensor, aliado ou inimigo).
+análise original cruzando a toxicidade com o contexto de jogo: campeões
+(e seus papéis, via Data Dragon, API pública da Riot Games) e posições citados
+nas mensagens, fase da partida e relação do autor com o jogador denunciado.
 
 ## Estrutura
 
@@ -16,6 +16,8 @@ src/
   train.py      fine-tuning comparativo (DistilBERT / BERT / RoBERTa) com CV
   baseline.py   baseline zero-shot (unitary/toxic-bert) nos mesmos folds
   compare.py    bootstrap pareado por partida, subgrupos e análise de erros
+  game_context.py  toxicidade por campeão/posição citados e fase da partida
+  figures.py    figuras do artigo e dos slides
   evaluate.py   avaliação no teste, tabela comparativa e métricas por subgrupo
   analysis.py   contribuição própria: toxicidade x papel do campeão e x relação
                 com o ofensor (qui-quadrado, V de Cramér, resíduos)
@@ -95,6 +97,13 @@ python src/compare.py
 
 # 5. Análise própria: toxicidade por papel do campeão e relação com o ofensor
 python src/analysis.py
+
+# 5b. Contexto de jogo (proposta): campeões e posições citados nas mensagens
+#     e fase da partida, com IC por bootstrap de partidas -> outputs/context/
+python src/game_context.py
+
+# 5c. Figuras do artigo e dos slides -> outputs/figures/
+python src/figures.py
 
 # 6. Demo interativa
 python src/demo.py --model distilbert
