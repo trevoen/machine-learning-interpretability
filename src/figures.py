@@ -21,7 +21,9 @@ SYSTEMS = [  # (chave, rótulo, cor)
     ("distilbert", "DistilBERT", "#2a78d6"),
     ("bert", "BERT", "#eb6834"),
     ("roberta", "RoBERTa", "#1baf7a"),
+    ("toxicbert_ft", "toxic-bert\najustado", "#eda100"),  # receita do IGC-BERT
 ]
+TUNED = ["distilbert", "bert", "roberta", "toxicbert_ft"]
 COLOR = {k: c for k, _, c in SYSTEMS}
 LABEL = {k: l.replace("\n", " ") for k, l, _ in SYSTEMS}
 
@@ -62,9 +64,9 @@ def br_axis(ax, axis="x", d=3):
 def fold_f1():
     """F1 de cada fold (pontos) e média ± desvio (traço), por sistema."""
     data = {"toxic-bert": pd.read_csv(OUTPUTS_DIR / "baseline_toxic_bert" / "folds_group.csv")["f1"]}
-    for k in ["distilbert", "bert", "roberta"]:
+    for k in TUNED:
         data[k] = pd.read_csv(OUTPUTS_DIR / k / "cv_group" / "folds.csv")["test_f1"]
-    fig, ax = plt.subplots(figsize=(9, 4.2))
+    fig, ax = plt.subplots(figsize=(9, 5.0))
     rng = np.random.default_rng(0)
     for i, (k, label, color) in enumerate(SYSTEMS):
         v = data[k].to_numpy()
@@ -84,29 +86,37 @@ def fold_f1():
     save(fig, "fig_fold_f1")
 
 
+def spread(vals, gap):
+    """Posições de rótulo sem sobreposição: desce os rótulos próximos demais."""
+    out, prev = {}, None
+    for k, v in sorted(vals.items(), key=lambda kv: -kv[1]):
+        y = v if prev is None else min(v, prev - gap)
+        out[k], prev = y, y
+    return out
+
+
 def leakage_slope():
     """Split oficial (1 partição) x validação cruzada agrupada: a ordem dos modelos muda."""
-    fig, ax = plt.subplots(figsize=(8, 4.8))
-    xs = [0, 1]
-    dx = {"distilbert": -0.035, "bert": 0.0, "roberta": 0.035}
-    for k in ["distilbert", "bert", "roberta"]:
-        official = json.loads((OUTPUTS_DIR / k / "results.json").read_text())["test"]["f1"]
+    fig, ax = plt.subplots(figsize=(9, 5.2))
+    dx = {"distilbert": -0.035, "bert": 0.0, "roberta": 0.035, "toxicbert_ft": 0.0}
+    official, cv_mean = {}, {}
+    for k in TUNED:
+        official[k] = json.loads((OUTPUTS_DIR / k / "results.json").read_text())["test"]["f1"]
         cv = json.loads((OUTPUTS_DIR / k / "cv_group" / "cv_summary.json").read_text())
         m, sd = cv["test_mean"]["f1"], cv["test_std"]["f1"]
-        ax.plot([0, 1 + dx[k]], [official, m], color=COLOR[k], linewidth=2.5, marker="o", ms=9,
+        cv_mean[k] = m
+        ax.plot([0, 1 + dx[k]], [official[k], m], color=COLOR[k], linewidth=2.5, marker="o", ms=9,
                 markeredgecolor="white", markeredgewidth=1.5, zorder=3)
         ax.errorbar(1 + dx[k], m, yerr=sd, color=COLOR[k], elinewidth=2, capsize=0, zorder=2, alpha=0.45)
-        ax.annotate(f"{LABEL[k]}  {br(official)}", (0, official), xytext=(-12, 0), textcoords="offset points",
-                    ha="right", va="center", fontsize="medium", color=INK)
-    # rótulos da direita empilhados (as médias da CV ficam a <0,01 uma da outra)
-    order = sorted(["distilbert", "bert", "roberta"],
-                   key=lambda k: -json.loads((OUTPUTS_DIR / k / "cv_group" / "cv_summary.json").read_text())["test_mean"]["f1"])
-    for j, k in enumerate(order):
-        m = json.loads((OUTPUTS_DIR / k / "cv_group" / "cv_summary.json").read_text())["test_mean"]["f1"]
-        ax.annotate(f"{br(m)}  {LABEL[k]}", (1.04, m), xytext=(14, 18 - 18 * j), textcoords="offset points",
-                    ha="left", va="center", fontsize="medium", color=INK)
-    ax.set_xticks(xs, ["Split oficial\n(1 partição, com vazamento)", "Validação cruzada\n(5 folds por partida)"], color=INK)
-    ax.set_xlim(-0.75, 1.75)
+    name = {k: LABEL[k] for k in TUNED}
+    for k, y in spread(official, 0.0065).items():
+        ax.annotate(f"{name[k]}  {br(official[k])}", (-0.04, y), ha="right", va="center",
+                    fontsize="medium", color=INK)
+    for k, y in spread(cv_mean, 0.0065).items():
+        ax.annotate(f"{br(cv_mean[k])}  {name[k]}", (1.1, y), ha="left", va="center",
+                    fontsize="medium", color=INK)
+    ax.set_xticks([0, 1], ["Split oficial\n(1 partição,\ncom vazamento)", "Validação cruzada\n(5 folds\npor partida)"], color=INK)
+    ax.set_xlim(-0.95, 1.95)
     ax.set_ylabel("F1 da classe tóxica")
     br_axis(ax, "y", 2)
     ax.grid(axis="x", visible=False)
@@ -208,7 +218,7 @@ def milhar(n):
 def oof_predictions():
     """Predições out-of-fold (validação cruzada agrupada) de todos os sistemas, por mensagem."""
     df = pd.read_csv(OUTPUTS_DIR / "roberta" / "cv_group" / "oof_predictions.csv")[["id", "label"]]
-    for k in ["distilbert", "bert", "roberta"]:
+    for k in TUNED:
         o = pd.read_csv(OUTPUTS_DIR / k / "cv_group" / "oof_predictions.csv")
         df = df.merge(o[["id", "prob"]].rename(columns={"prob": k}), on="id")
         df[k] = (df[k] > 0.5).astype(int)
@@ -246,7 +256,7 @@ def confusion(keys, name, ncols=None, panel=(4.6, 4.3)):
             ax.set_yticks([])
             ax.set_ylabel("")
         ax.set_title(LABEL[k], color=COLOR[k] if k != "toxic-bert" else INK2,
-                     fontweight="bold", fontsize="large" if slide else "medium")
+                     fontweight="bold", fontsize="medium")
         ax.grid(False)
         ax.tick_params(length=0)
         for sp in ax.spines.values():
@@ -262,12 +272,12 @@ def agreement():
     from sklearn.metrics import cohen_kappa_score
     from matplotlib.colors import LinearSegmentedColormap
     df = oof_predictions()
-    keys = ["toxic-bert", "distilbert", "bert", "roberta", "label"]
+    keys = ["toxic-bert", "distilbert", "bert", "roberta", "toxicbert_ft", "label"]
     names = [LABEL[k] if k != "toxic-bert" else "toxic-bert" for k in keys[:-1]] + ["Rótulo humano"]
     n = len(keys)
     m = np.array([[cohen_kappa_score(df[a], df[b]) for b in keys] for a in keys])
     cmap = LinearSegmentedColormap.from_list("seq", ["#f4f3ef", BLUE_SEQ])
-    fig, ax = plt.subplots(figsize=(6.6, 5.4))
+    fig, ax = plt.subplots(figsize=(7.4, 6.0))
     mask = np.triu(np.ones_like(m, dtype=bool))
     VMIN, VMAX = 0.3, 0.9
     ax.imshow(np.where(mask, np.nan, m), cmap=cmap, vmin=VMIN, vmax=VMAX)
@@ -353,7 +363,8 @@ if __name__ == "__main__":
     context_bars()
     phase_line()
     mention_bars()
-    confusion(["toxic-bert", "distilbert", "bert", "roberta"], "fig_confusion", ncols=4, panel=(3.3, 3.4))
+    confusion(["toxic-bert", "distilbert", "bert", "roberta", "toxicbert_ft"], "fig_confusion", ncols=5,
+              panel=(3.1, 3.3))
     agreement()
     word_heatmap()
     # versões para slides lado a lado: mesma figura, fonte bem maior
@@ -362,5 +373,5 @@ if __name__ == "__main__":
     context_bars()
     phase_line()
     mention_bars()
-    confusion(["toxic-bert", "roberta"], "fig_confusion")
+    confusion(["toxic-bert", "toxicbert_ft"], "fig_confusion")   # o mesmo modelo, antes e depois do ajuste
     word_heatmap(msg_ids=[0, 1, 2, 5])

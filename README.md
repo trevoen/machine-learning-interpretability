@@ -13,7 +13,7 @@ src/
   config.py     caminhos e hiperparâmetros
   data.py       carregamento/limpeza e folds agrupados por partida
   riot_api.py   integração com a Data Dragon (dados estáticos de campeões)
-  train.py      fine-tuning comparativo (DistilBERT / BERT / RoBERTa) com CV
+  train.py      fine-tuning comparativo (DistilBERT / BERT / RoBERTa / toxic-bert) com CV
   baseline.py   baseline zero-shot (unitary/toxic-bert) nos mesmos folds
   compare.py    bootstrap pareado por partida, subgrupos e análise de erros
   game_context.py  toxicidade por campeão/posição citados e fase da partida
@@ -82,6 +82,8 @@ python src/baseline.py
 python src/train.py --model distilbert --folds 5 --protocol group
 python src/train.py --model bert       --folds 5 --protocol group
 python src/train.py --model roberta    --folds 5 --protocol group
+# receita do IGC-BERT (Ave et al., 2026): o próprio toxic-bert com cabeça binária
+python src/train.py --model toxicbert_ft --folds 5 --protocol group
 
 # 3b. Mesmo procedimento com folds por mensagem, para medir o vazamento
 python src/train.py --model distilbert --folds 5 --protocol message
