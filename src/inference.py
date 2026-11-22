@@ -8,7 +8,8 @@ from config import MAX_LEN, MODEL_IDS, OUTPUTS_DIR
 
 BASELINE_ID = "unitary/toxic-bert"
 BASELINE_THRESHOLD = 0.45  # mesmo critério do trabalho de referência
-DISPLAY_NAMES = {"distilbert": "DistilBERT", "bert": "BERT", "roberta": "RoBERTa", "toxic-bert": "toxic-bert (sem fine-tuning)"}
+DISPLAY_NAMES = {"distilbert": "DistilBERT", "bert": "BERT", "roberta": "RoBERTa",
+                 "toxicbert_ft": "toxic-bert ajustado", "toxic-bert": "toxic-bert (sem fine-tuning)"}
 
 
 class ToxicityModel:

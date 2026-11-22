@@ -35,6 +35,9 @@ MODEL_IDS = {
     "distilbert": "distilbert-base-uncased",
     "bert": "bert-base-uncased",
     "roberta": "roberta-base",
+    # Receita do IGC-BERT (Ave et al., 2026): parte do toxic-bert, já treinado em
+    # toxicidade (Jigsaw), e troca a cabeça de 6 rótulos por uma binária.
+    "toxicbert_ft": "unitary/toxic-bert",
 }
 
 # Mensagens de chat são curtas (mediana de 2 palavras, máximo de 38), então 64

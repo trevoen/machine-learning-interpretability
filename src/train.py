@@ -135,6 +135,8 @@ def train_one(model_key, train_df, val_df, test_df, run_dir, epochs, save_model)
     train_ds, val_ds, test_ds = (to_dataset(tokenizer, df) for df in (train_df, val_df, test_df))
     model = AutoModelForSequenceClassification.from_pretrained(
         model_id, num_labels=2, id2label=ID2LABEL, label2id={v: k for k, v in ID2LABEL.items()},
+        # o toxic-bert vem com 6 saídas multi-rótulo: a cabeça é recriada (binária, softmax)
+        problem_type="single_label_classification", ignore_mismatched_sizes=True,
     )
 
     total_steps = math.ceil(len(train_ds) / BATCH_SIZE) * epochs
