@@ -24,7 +24,7 @@ MESSAGES = [
     "gg ez noobs",
     "wtf is this game",
 ]
-KEYS = ("roberta", "toxic-bert")
+KEYS = ("roberta", "toxicbert_ft", "toxic-bert")
 
 
 def occlusion(model, message):

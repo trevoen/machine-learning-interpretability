@@ -312,11 +312,12 @@ def word_heatmap(name="fig_word_heatmap", msg_ids=None):
     norm = Normalize(-LIM, LIM)
     slide = SUFFIX == "_slide"
     msgs = list(dict.fromkeys(df.msg_id))
-    models = [("roberta", "RoBERTa (ajustado)"), ("toxic-bert", "toxic-bert (sem ajuste)")]
+    # o mesmo modelo antes e depois do ajuste fino: isola o efeito do ajuste
+    models = [("toxicbert_ft", "toxic-bert ajustado"), ("toxic-bert", "toxic-bert (sem ajuste)")]
     CH, GAP, ROW = 0.62, 0.55, 1.0          # largura por caractere, espaço entre palavras, altura da linha
     widths = {}
     for mid in msgs:
-        words = df[(df.msg_id == mid) & (df.model == "roberta")].sort_values("pos").word
+        words = df[(df.msg_id == mid) & (df.model == models[0][0])].sort_values("pos").word
         widths[mid] = sum(len(w) * CH + 0.9 for w in words) + GAP * (len(words) - 1)
     W = max(widths.values()) + (3.6 if slide else 2.6)
     fig, axes = plt.subplots(1, 2, figsize=(15.5, 0.62 * len(msgs) + (1.6 if slide else 1.3)))
@@ -337,7 +338,7 @@ def word_heatmap(name="fig_word_heatmap", msg_ids=None):
         ax.set_xlim(-0.2, W)
         ax.set_ylim(-(len(msgs) - 1) * ROW - 0.6, 0.9)
         ax.text(0, 0.75, title, ha="left", va="center", fontweight="bold", fontsize="medium",
-                color=COLOR["roberta"] if key == "roberta" else INK2)
+                color=COLOR[key] if key != "toxic-bert" else INK2)
         ax.text(W - 0.1, 0.75, "P(tóxica)", ha="right", va="center", fontsize="small", color=INK2)
         ax.axis("off")
     sm = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
