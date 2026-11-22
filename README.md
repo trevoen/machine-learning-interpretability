@@ -17,6 +17,7 @@ src/
   baseline.py   baseline zero-shot (unitary/toxic-bert) nos mesmos folds
   compare.py    bootstrap pareado por partida, subgrupos e análise de erros
   game_context.py  toxicidade por campeão/posição citados e fase da partida
+  attribution.py  mapa de calor por palavra (oclusão)
   figures.py    figuras do artigo e dos slides
   evaluate.py   avaliação no teste, tabela comparativa e métricas por subgrupo
   analysis.py   contribuição própria: toxicidade x papel do campeão e x relação
@@ -102,7 +103,12 @@ python src/analysis.py
 #     e fase da partida, com IC por bootstrap de partidas -> outputs/context/
 python src/game_context.py
 
-# 5c. Figuras do artigo e dos slides -> outputs/figures/
+# 5c. Mapa de calor por palavra (oclusão em log-odds, RoBERTa x toxic-bert)
+#     -> outputs/attribution/word_occlusion.csv
+python src/attribution.py
+
+# 5d. Figuras do artigo e dos slides (inclui matrizes de confusão, concordância
+#     kappa e mapa de calor por palavra) -> outputs/figures/
 python src/figures.py
 
 # 6. Demo interativa

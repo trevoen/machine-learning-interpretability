@@ -201,15 +201,166 @@ def mention_bars():
         save(fig, out)
 
 
+def milhar(n):
+    return f"{n:,}".replace(",", ".")
+
+
+def oof_predictions():
+    """Predições out-of-fold (validação cruzada agrupada) de todos os sistemas, por mensagem."""
+    df = pd.read_csv(OUTPUTS_DIR / "roberta" / "cv_group" / "oof_predictions.csv")[["id", "label"]]
+    for k in ["distilbert", "bert", "roberta"]:
+        o = pd.read_csv(OUTPUTS_DIR / k / "cv_group" / "oof_predictions.csv")
+        df = df.merge(o[["id", "prob"]].rename(columns={"prob": k}), on="id")
+        df[k] = (df[k] > 0.5).astype(int)
+    b = pd.read_csv(OUTPUTS_DIR / "baseline_toxic_bert" / "scores.csv")
+    df = df.merge(b.rename(columns={"score": "toxic-bert"}), on="id")
+    df["toxic-bert"] = (df["toxic-bert"] >= 0.45).astype(int)
+    return df
+
+
+def confusion(keys, name, ncols=None, panel=(4.6, 4.3)):
+    """Matriz de confusão por sistema; cor = fração da linha (classe real)."""
+    from matplotlib.colors import LinearSegmentedColormap
+    from sklearn.metrics import confusion_matrix
+    df = oof_predictions()
+    cmap = LinearSegmentedColormap.from_list("seq", ["#f4f3ef", BLUE_SEQ])
+    ncols = ncols or len(keys)
+    nrows = int(np.ceil(len(keys) / ncols))
+    slide = SUFFIX == "_slide"
+    fig, axes = plt.subplots(nrows, ncols, figsize=(panel[0] * ncols, panel[1] * nrows), squeeze=False)
+    names = [["VN", "FP"], ["FN", "VP"]]
+    for n, (ax, k) in enumerate(zip(axes.flat, keys)):
+        cm = confusion_matrix(df["label"], df[k])
+        rate = cm / cm.sum(axis=1, keepdims=True)
+        ax.imshow(rate, cmap=cmap, vmin=0, vmax=1)
+        for i in range(2):
+            for j in range(2):
+                c = "white" if rate[i, j] > 0.55 else INK
+                ax.text(j, i, f"{names[i][j]}\n{milhar(cm[i, j])}\n{pct(rate[i, j], d=1)}",
+                        ha="center", va="center", color=c, fontsize="medium", linespacing=1.3)
+        ax.set_xticks([0, 1], ["não tóxica", "tóxica"])
+        ax.set_yticks([0, 1], ["não tóxica", "tóxica"], rotation=90, va="center")
+        ax.set_xlabel("Previsto")
+        ax.set_ylabel("Real")
+        if ncols > 2 and n % ncols:          # numa linha só: eixo Y só no primeiro painel
+            ax.set_yticks([])
+            ax.set_ylabel("")
+        ax.set_title(LABEL[k], color=COLOR[k] if k != "toxic-bert" else INK2,
+                     fontweight="bold", fontsize="large" if slide else "medium")
+        ax.grid(False)
+        ax.tick_params(length=0)
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+    for ax in list(axes.flat)[len(keys):]:
+        ax.axis("off")
+    fig.tight_layout(w_pad=1.2 if ncols > 2 else 2.5)
+    save(fig, name)
+
+
+def agreement():
+    """Concordância (kappa de Cohen) entre as predições dos sistemas, par a par."""
+    from sklearn.metrics import cohen_kappa_score
+    from matplotlib.colors import LinearSegmentedColormap
+    df = oof_predictions()
+    keys = ["toxic-bert", "distilbert", "bert", "roberta", "label"]
+    names = [LABEL[k] if k != "toxic-bert" else "toxic-bert" for k in keys[:-1]] + ["Rótulo humano"]
+    n = len(keys)
+    m = np.array([[cohen_kappa_score(df[a], df[b]) for b in keys] for a in keys])
+    cmap = LinearSegmentedColormap.from_list("seq", ["#f4f3ef", BLUE_SEQ])
+    fig, ax = plt.subplots(figsize=(6.6, 5.4))
+    mask = np.triu(np.ones_like(m, dtype=bool))
+    VMIN, VMAX = 0.3, 0.9
+    ax.imshow(np.where(mask, np.nan, m), cmap=cmap, vmin=VMIN, vmax=VMAX)
+    for i in range(n):
+        for j in range(i):
+            ax.text(j, i, br(m[i, j], 2), ha="center", va="center", fontsize="medium",
+                    color="white" if (m[i, j] - VMIN) / (VMAX - VMIN) > 0.5 else INK)
+    for t in np.arange(0.5, n - 1, 1):
+        ax.axhline(t, color="white", lw=3)
+        ax.axvline(t, color="white", lw=3)
+    ax.set_xticks(range(n - 1), names[:-1], rotation=30, ha="right")
+    ax.set_yticks(range(1, n), names[1:])
+    ax.set_xlim(-0.5, n - 1.5)
+    ax.set_ylim(n - 0.5, 0.5)
+    ax.grid(False)
+    ax.tick_params(length=0)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    save(fig, "fig_agreement")
+    return m
+
+
+def word_heatmap(name="fig_word_heatmap", msg_ids=None):
+    """Contribuição de cada palavra (oclusão, log-odds): RoBERTa ajustado x toxic-bert."""
+    from matplotlib.colors import LinearSegmentedColormap, Normalize
+    from matplotlib.patches import Rectangle
+    df = pd.read_csv(OUTPUTS_DIR / "attribution" / "word_occlusion.csv")
+    if msg_ids is not None:
+        df = df[df.msg_id.isin(msg_ids)]
+    cmap = LinearSegmentedColormap.from_list("div", ["#2a78d6", "#f4f3ef", "#eb6834"])
+    LIM = 4.0
+    norm = Normalize(-LIM, LIM)
+    slide = SUFFIX == "_slide"
+    msgs = list(dict.fromkeys(df.msg_id))
+    models = [("roberta", "RoBERTa (ajustado)"), ("toxic-bert", "toxic-bert (sem ajuste)")]
+    CH, GAP, ROW = 0.62, 0.55, 1.0          # largura por caractere, espaço entre palavras, altura da linha
+    widths = {}
+    for mid in msgs:
+        words = df[(df.msg_id == mid) & (df.model == "roberta")].sort_values("pos").word
+        widths[mid] = sum(len(w) * CH + 0.9 for w in words) + GAP * (len(words) - 1)
+    W = max(widths.values()) + (3.6 if slide else 2.6)
+    fig, axes = plt.subplots(1, 2, figsize=(15.5, 0.62 * len(msgs) + (1.6 if slide else 1.3)))
+    for ax, (key, title) in zip(axes, models):
+        for r, mid in enumerate(msgs):
+            d = df[(df.msg_id == mid) & (df.model == key)].sort_values("pos")
+            x, y = 0.0, -r * ROW
+            for w, v in zip(d.word, d.delta):
+                cw = len(w) * CH + 0.9
+                ax.add_patch(Rectangle((x, y - 0.38), cw, 0.76, facecolor=cmap(norm(v)),
+                                       edgecolor="white", linewidth=1.5))
+                ax.text(x + cw / 2, y, w, ha="center", va="center", family="DejaVu Sans Mono",
+                        fontsize="medium", color="white" if abs(v) > 0.6 * LIM else INK)
+                x += cw + GAP
+            p_full = d.p_full.iloc[0]
+            ax.text(W - 0.1, y, pct(p_full), ha="right", va="center", fontsize="medium",
+                    color=INK, fontweight="bold" if p_full >= (0.45 if key == "toxic-bert" else 0.5) else "normal")
+        ax.set_xlim(-0.2, W)
+        ax.set_ylim(-(len(msgs) - 1) * ROW - 0.6, 0.9)
+        ax.text(0, 0.75, title, ha="left", va="center", fontweight="bold", fontsize="medium",
+                color=COLOR["roberta"] if key == "roberta" else INK2)
+        ax.text(W - 0.1, 0.75, "P(tóxica)", ha="right", va="center", fontsize="small", color=INK2)
+        ax.axis("off")
+    sm = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
+    if slide:
+        cax = fig.add_axes([0.3, 0.1, 0.4, 0.045])
+        cb = fig.colorbar(sm, cax=cax, orientation="horizontal", ticks=[-LIM, 0, LIM])
+        cb.ax.set_xticklabels(["← não tóxica", "0", "tóxica →"], fontsize="small")
+        fig.subplots_adjust(left=0.01, right=0.99, top=0.97, bottom=0.25, wspace=0.08)
+    else:
+        cax = fig.add_axes([0.33, 0.04, 0.34, 0.035])
+        cb = fig.colorbar(sm, cax=cax, orientation="horizontal", ticks=[-LIM, -2, 0, 2, LIM])
+        cb.ax.set_xticklabels([f"≤ −{LIM:.0f}", "−2", "0", "+2", f"≥ +{LIM:.0f}"], fontsize="small")
+        cb.set_label("← puxa para não tóxica     contribuição da palavra (log-odds)     puxa para tóxica →",
+                     fontsize="small", color=INK2)
+        fig.subplots_adjust(left=0.01, right=0.99, top=0.97, bottom=0.17, wspace=0.08)
+    cb.outline.set_visible(False)
+    save(fig, name)
+
+
 if __name__ == "__main__":
     fold_f1()
     leakage_slope()
     context_bars()
     phase_line()
     mention_bars()
+    confusion(["toxic-bert", "distilbert", "bert", "roberta"], "fig_confusion", ncols=4, panel=(3.3, 3.4))
+    agreement()
+    word_heatmap()
     # versões para slides lado a lado: mesma figura, fonte bem maior
     plt.rcParams["font.size"] = 21
     SUFFIX = "_slide"
     context_bars()
     phase_line()
     mention_bars()
+    confusion(["toxic-bert", "roberta"], "fig_confusion")
+    word_heatmap(msg_ids=[0, 1, 2, 5])
