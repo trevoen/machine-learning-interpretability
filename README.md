@@ -3,9 +3,9 @@
 Trabalho final da disciplina AGL11001 — Interpretabilidade de Aprendizado de
 Máquina — detecção de discurso de ódio/toxicidade em mensagens de
 chat de partidas de League of Legends, com fine-tuning de Transformers e uma
-análise original cruzando toxicidade com o contexto do autor da mensagem: o
-arquétipo do campeão que ele joga (via Data Dragon, API pública da Riot Games)
-e sua relação com o jogador denunciado (ofensor, aliado ou inimigo).
+análise original cruzando a toxicidade com o contexto de jogo: campeões
+(e seus papéis, via Data Dragon, API pública da Riot Games) e posições citados
+nas mensagens, fase da partida e relação do autor com o jogador denunciado.
 
 ## Estrutura
 
@@ -14,9 +14,12 @@ src/
   config.py     caminhos e hiperparâmetros
   data.py       carregamento/limpeza e folds agrupados por partida
   riot_api.py   integração com a Data Dragon (dados estáticos de campeões)
-  train.py      fine-tuning comparativo (DistilBERT / BERT / RoBERTa) com CV
+  train.py      fine-tuning comparativo (DistilBERT / BERT / RoBERTa / toxic-bert) com CV
   baseline.py   baseline zero-shot (unitary/toxic-bert) nos mesmos folds
   compare.py    bootstrap pareado por partida, subgrupos e análise de erros
+  game_context.py  toxicidade por campeão/posição citados e fase da partida
+  attribution.py  mapa de calor por palavra (oclusão)
+  figures.py    figuras do artigo e dos slides
   evaluate.py   avaliação no teste, tabela comparativa e métricas por subgrupo
   analysis.py   contribuição própria: toxicidade x papel do campeão e x relação
                 com o ofensor (qui-quadrado, V de Cramér, resíduos)
@@ -80,6 +83,8 @@ python src/baseline.py
 python src/train.py --model distilbert --folds 5 --protocol group
 python src/train.py --model bert       --folds 5 --protocol group
 python src/train.py --model roberta    --folds 5 --protocol group
+# receita do IGC-BERT (Ave et al., 2026): o próprio toxic-bert com cabeça binária
+python src/train.py --model toxicbert_ft --folds 5 --protocol group
 
 # 3b. Mesmo procedimento com folds por mensagem, para medir o vazamento
 python src/train.py --model distilbert --folds 5 --protocol message
@@ -96,6 +101,18 @@ python src/compare.py
 
 # 5. Análise própria: toxicidade por papel do campeão e relação com o ofensor
 python src/analysis.py
+
+# 5b. Contexto de jogo (proposta): campeões e posições citados nas mensagens
+#     e fase da partida, com IC por bootstrap de partidas -> outputs/context/
+python src/game_context.py
+
+# 5c. Mapa de calor por palavra (oclusão em log-odds, RoBERTa x toxic-bert)
+#     -> outputs/attribution/word_occlusion.csv
+python src/attribution.py
+
+# 5d. Figuras do artigo e dos slides (inclui matrizes de confusão, concordância
+#     kappa e mapa de calor por palavra) -> outputs/figures/
+python src/figures.py
 
 # 6. Demo interativa
 python src/demo.py --model distilbert

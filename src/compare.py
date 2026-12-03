@@ -28,11 +28,14 @@ SYSTEMS = {
     "distilbert": "distilbert/cv_group",
     "bert": "bert/cv_group",
     "roberta": "roberta/cv_group",
+    "toxicbert_ft": "toxicbert_ft/cv_group",  # receita do IGC-BERT (Ave et al., 2026)
     "distilbert_message": "distilbert/cv_message",
 }
 PAIRS = [
     ("distilbert", "toxic-bert"), ("bert", "toxic-bert"), ("roberta", "toxic-bert"),
+    ("toxicbert_ft", "toxic-bert"),
     ("bert", "distilbert"), ("roberta", "distilbert"), ("roberta", "bert"),
+    ("toxicbert_ft", "distilbert"), ("toxicbert_ft", "bert"), ("toxicbert_ft", "roberta"),
     ("distilbert_message", "distilbert"),
 ]
 
@@ -122,11 +125,11 @@ if __name__ == "__main__":
     boot = pd.DataFrame([paired_bootstrap(df, a, b) for a, b in PAIRS]).round(4)
     print(f"\n=== Bootstrap pareado por partida ({N_BOOT} reamostragens)\n", boot.to_string(index=False))
 
-    sub = subgroup_table(df, ["toxic-bert", "distilbert", "bert", "roberta"]).round(4)
+    sub = subgroup_table(df, ["toxic-bert", "distilbert", "bert", "roberta", "toxicbert_ft"]).round(4)
     print("\n=== F1 por subgrupo\n",
           sub.pivot_table(index=["axis", "group"], columns="system", values="f1").round(3).to_string())
 
-    sweep = threshold_sweep(df, ["distilbert", "bert", "roberta"]).round(4)
+    sweep = threshold_sweep(df, ["distilbert", "bert", "roberta", "toxicbert_ft"]).round(4)
     best = sweep.loc[sweep.groupby("system")["f1"].idxmax()]
     print("\n=== Melhor limiar (exploratório, escolhido nas próprias predições OOF)\n", best.to_string(index=False))
 

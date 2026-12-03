@@ -1,4 +1,4 @@
-"""Playground: digite uma mensagem de chat e veja a avaliação dos três modelos.
+"""Playground: digite uma mensagem de chat e veja a avaliação de todos os modelos ajustados.
 
 Rodar a partir da raiz do projeto:
     .venv\\Scripts\\streamlit run app/playground.py
