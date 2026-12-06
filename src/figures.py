@@ -1,4 +1,4 @@
-"""Figuras do artigo e dos slides (PDF vetorial + PNG) em outputs/figures/.
+"""Figuras do artigo e dos slides (PDF vetorial + PNG) em figures/ (versionada).
 
 Convenções: os três modelos ajustados usam as cores categóricas 1-3 (azul,
 laranja, verde-água) sempre com rótulo direto; o toxic-bert sem ajuste fino é a
@@ -11,9 +11,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from config import OUTPUTS_DIR
+from config import OUTPUTS_DIR, PROJECT_ROOT
 
-OUT = OUTPUTS_DIR / "figures"
+OUT = PROJECT_ROOT / "figures"  # versionada no git (fora de outputs/)
 INK, INK2, MUTED, GRID, AXIS = "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7"
 BLUE_SEQ = "#2a78d6"
 SYSTEMS = [  # (chave, rótulo, cor)

@@ -9,3 +9,5 @@ requests>=2.31
 tqdm>=4.66
 accelerate>=0.26
 streamlit>=1.40
+shap>=0.46
+lime>=0.2.0.1

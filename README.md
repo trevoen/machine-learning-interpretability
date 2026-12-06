@@ -19,6 +19,10 @@ src/
   compare.py    bootstrap pareado por partida, subgrupos e análise de erros
   game_context.py  toxicidade por campeão/posição citados e fase da partida
   attribution.py  mapa de calor por palavra (oclusão)
+  explain_utils.py  base comum de SHAP/LIME/contrafactuais (5 sistemas, log-odds)
+  explain_shap.py   SHAP por palavra no teste oficial (exato até 12 palavras)
+  explain_lime.py   LIME numa amostra do teste e concordância com SHAP/oclusão
+  counterfactual.py testes contrafactuais: troca de campeão/posição, ofuscação, pares mínimos
   figures.py    figuras do artigo e dos slides
   evaluate.py   avaliação no teste, tabela comparativa e métricas por subgrupo
   analysis.py   contribuição própria: toxicidade x papel do campeão e x relação
@@ -29,7 +33,8 @@ app/
   playground.py playground Streamlit comparando os três modelos
 colab/
   train_colab.ipynb  treino no Google Colab + playground Gradio
-outputs/        modelos treinados, métricas e gráficos (gerado, não versionado)
+outputs/        modelos treinados e métricas (gerado, não versionado)
+figures/        figuras do artigo e dos slides (versionadas; ver figures/README.md)
 ```
 
 ## Pré-requisitos
@@ -110,8 +115,17 @@ python src/game_context.py
 #     -> outputs/attribution/word_occlusion.csv
 python src/attribution.py
 
+# 5e. Interpretabilidade nos 5 sistemas (4 ajustados + toxic-bert sem ajuste), no
+#     teste oficial -> outputs/interpretability/{shap,counterfactual,lime}/
+#     Use o .venv com PyTorch CUDA; cada modelo vai à GPU um de cada vez.
+#     Tempos numa RTX 4060: SHAP ~9 min, contrafactuais < 1 min, LIME ~1 min.
+python src/explain_shap.py      # rodar de novo pula os modelos prontos (--force refaz)
+python src/counterfactual.py
+python src/explain_lime.py      # precisa do SHAP pronto
+python src/figures_interpretability.py   # -> figures/fig_interp_*.{pdf,png}
+
 # 5d. Figuras do artigo e dos slides (inclui matrizes de confusão, concordância
-#     kappa e mapa de calor por palavra) -> outputs/figures/
+#     kappa e mapa de calor por palavra) -> figures/
 python src/figures.py
 
 # 6. Demo interativa
